@@ -1,0 +1,33 @@
+{
+  "name": "Maria's Tacos workshop",
+  "image": "mcr.microsoft.com/devcontainers/python:1-3.12-bookworm",
+  "postCreateCommand": "pip install -r requirements.txt && (sudo rm -f /etc/apt/sources.list.d/yarn.list; sudo apt-get update -qq; sudo apt-get install -y -qq sqlite3 || true)",
+  "postStartCommand": "bash .devcontainer/start.sh",
+  "forwardPorts": [
+    8000
+  ],
+  "portsAttributes": {
+    "8000": {
+      "label": "Maria's Tacos app",
+      "onAutoForward": "notify"
+    }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-python.python",
+        "qwtel.sqlite-viewer",
+        "alexcvzz.vscode-sqlite"
+      ],
+      "settings": {
+        "files.autoSave": "afterDelay",
+        "python.defaultInterpreterPath": "/usr/local/bin/python",
+        "python.terminal.activateEnvironment": false,
+        "workbench.startupEditor": "none",
+        "python.createEnvironment.trigger": "off",
+        "sqlite.sqlite3": "/usr/bin/sqlite3"
+      }
+    }
+  },
+  "postAttachCommand": "bash .devcontainer/start.sh"
+}

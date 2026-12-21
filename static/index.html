@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Maria's Tacos</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root{
+    --bg:#F5F7FA; --navy:#1F3A4D; --coral:#FF6F61;
+    --teal:#76B4BD; --pink:#F8B4B4; --white:#FFFFFF; --ink:#1F3A4D;
+    --muted:#5f7280;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{
+    font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;
+    background:var(--bg); color:var(--ink); line-height:1.5;
+    min-height:100vh;
+  }
+  header{
+    background:var(--navy); color:var(--bg);
+    padding:20px 28px; display:flex; align-items:center; gap:14px;
+    border-bottom:5px solid var(--coral);
+  }
+  header .logo{ font-size:30px; }
+  header h1{
+    font-family:'Palatino Linotype',Palatino,Georgia,serif; font-size:26px; font-weight:700;
+    letter-spacing:.02em;
+  }
+  header .tag{ margin-left:auto; font-size:14px; color:#bcd3d8; font-style:italic; }
+  .wrap{ max-width:760px; margin:0 auto; padding:34px 24px 60px; }
+  .lead{
+    font-size:19px; color:var(--ink); margin-bottom:26px;
+  }
+  .controls{ display:flex; gap:12px; flex-wrap:wrap; margin-bottom:12px; align-items:center; }
+  button{
+    font-family:inherit; font-size:16px; font-weight:700;
+    background:var(--coral); color:var(--white);
+    border:none; border-radius:10px; padding:13px 22px; cursor:pointer;
+    box-shadow:0 3px 0 var(--navy); transition:transform .05s, box-shadow .05s;
+  }
+  button:hover{ background:var(--navy); }
+  button:active{ transform:translateY(3px); box-shadow:0 0 0 var(--navy); }
+  select{
+    font-family:inherit; font-size:15px; padding:11px 14px;
+    border:2px solid var(--navy); border-radius:10px; background:var(--white);
+    color:var(--ink);
+  }
+  .hint{ font-size:14px; color:var(--muted); margin-bottom:24px; }
+  .status{
+    font-size:15px; color:var(--navy); margin-bottom:18px; min-height:22px; font-weight:700;
+  }
+  .menu{ display:grid; gap:14px; }
+  .card{
+    background:var(--white); border-radius:14px; padding:18px 20px;
+    border-left:6px solid var(--teal); display:flex; align-items:center; gap:16px;
+    box-shadow:0 2px 10px rgba(31,58,77,.08);
+  }
+  .card .emoji{ font-size:28px; }
+  .card .body{ flex:1; }
+  .card .items{ font-size:17px; font-weight:700; color:var(--navy); }
+  .card .meta{ font-size:14px; color:var(--muted); margin-top:2px; }
+  .card .badge{
+    font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.05em;
+    padding:5px 11px; border-radius:20px; white-space:nowrap;
+  }
+  .b-delivered{ background:#d9ecef; color:#2f6f7a; }
+  .b-on_the_way{ background:#ffe3e0; color:#c94f43; }
+  .b-preparing{ background:#fbe0e0; color:#b06a6a; }
+  .b-cancelled{ background:#e8ecef; color:#93a2ad; }
+  .empty{ padding:30px; text-align:center; color:var(--muted); font-style:italic; }
+  .rlink{ color:var(--navy); font-weight:700; cursor:pointer; text-decoration:underline; text-underline-offset:2px; }
+  .rlink:hover{ color:var(--coral); }
+  .back{
+    background:none; color:var(--navy); box-shadow:none; padding:8px 0;
+    font-size:15px; margin-bottom:14px;
+  }
+  .back:hover{ background:none; color:var(--coral); }
+  .back:active{ transform:none; }
+  .rname{ font-family:'Palatino Linotype',Palatino,Georgia,serif; font-size:30px; color:var(--navy); }
+  .rsub{ font-size:15px; color:var(--muted); text-transform:capitalize; margin-bottom:18px; }
+  .stats{ display:flex; gap:14px; margin-bottom:24px; }
+  .stat{
+    background:var(--navy); color:var(--bg); border-radius:12px;
+    padding:16px 22px; text-align:center; flex:1;
+  }
+  .stat .num{ font-size:26px; font-weight:700; color:var(--bg); }
+  .stat .lbl{ font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:#bcd3d8; margin-top:2px; }
+  footer{ text-align:center; font-size:13px; color:var(--muted); padding:20px; }
+  .search{ display:flex; gap:10px; margin-bottom:12px; }
+  .search input{
+    flex:1; font-family:inherit; font-size:15px; padding:12px 14px;
+    border:2px solid var(--navy); border-radius:10px; background:var(--white); color:var(--ink);
+  }
+  .search input:focus{ outline:none; border-color:var(--coral); }
+  #map{ height:280px; border-radius:14px; margin:0 0 20px; border:2px solid var(--teal); }
+  .maplabel{ font-size:14px; color:var(--muted); margin-bottom:8px; }
+</style>
+</head>
+<body>
+  <header>
+    <span class="logo">🌮</span>
+    <h1>Maria's Tacos</h1>
+    <span class="tag">Frankfurt &middot; Berlin &middot; Munich</span>
+  </header>
+  <div class="wrap">
+    <div id="listView">
+      <p class="lead">Today's orders, fresh from the kitchen. Pick a city and load the board.</p>
+      <div class="controls">
+        <select id="city">
+          <option value="">All cities</option>
+          <option value="frankfurt">Frankfurt</option>
+          <option value="berlin">Berlin</option>
+          <option value="munich">Munich</option>
+        </select>
+        <button onclick="loadOrders()">Load orders</button>
+      </div>
+      <div class="search">
+        <input id="q" type="text" placeholder="Search orders, e.g. cheese, Elena, berlin&hellip;" onkeydown="if(event.key==='Enter')doSearch()" />
+        <button onclick="doSearch()">Search</button>
+      </div>
+      <p class="hint">Psst &mdash; open your browser's developer tools, Network tab, then click a button or search. Watch each call appear. Then click a restaurant name to open it and see the driver map.</p>
+      <div class="status" id="status"></div>
+      <div class="menu" id="menu"></div>
+    </div>
+
+    <div id="detailView" style="display:none;">
+      <button class="back" onclick="showList()">&larr; Back to all orders</button>
+      <div class="status" id="detailStatus"></div>
+      <div id="detailBody"></div>
+    </div>
+  </div>
+  <footer>Maria's Tacos &mdash; a Build Internal Products workshop demo</footer>
+
+<script>
+  const EMOJI = ['🌮'];
+  function pick(i){ return EMOJI[i % EMOJI.length]; }
+  function slug(name){ return name.toLowerCase().replace(/ /g,'-'); }
+
+  async function loadOrders(){
+    const city = document.getElementById('city').value;
+    const url = '/menu' + (city ? ('?city=' + city) : '');
+    const statusEl = document.getElementById('status');
+    const menuEl = document.getElementById('menu');
+    statusEl.textContent = 'Loading…';
+    menuEl.innerHTML = '';
+    try{
+      const res = await fetch(url);
+      const data = await res.json();
+      statusEl.textContent = data.length + ' orders on the board (status ' + res.status + ')';
+      if(!data.length){
+        menuEl.innerHTML = '<div class="empty">No orders here yet — quiet kitchen.</div>';
+        return;
+      }
+      menuEl.innerHTML = data.map((o,i) => `
+        <div class="card">
+          <span class="emoji">${pick(i)}</span>
+          <div class="body">
+            <div class="items">${o.items.join(', ')}</div>
+            <div class="meta">at <span class="rlink" onclick="openRestaurant('${o.restaurant.replace(/'/g,"\'")}')">${o.restaurant}</span> · ${o.city}</div>
+          </div>
+          <span class="badge b-${o.status}">${o.status.replace(/_/g,' ')}</span>
+        </div>`).join('');
+    }catch(err){
+      statusEl.textContent = 'Could not reach the kitchen. Try again.';
+    }
+  }
+
+  async function doSearch(){
+    const q = document.getElementById('q').value.trim();
+    const statusEl = document.getElementById('status');
+    const menuEl = document.getElementById('menu');
+    if(!q){ statusEl.textContent = 'Type something to search.'; return; }
+    statusEl.textContent = 'Searching…';
+    menuEl.innerHTML = '';
+    try{
+      const res = await fetch('/search?q=' + encodeURIComponent(q));
+      const data = await res.json();
+      statusEl.textContent = data.count + ' results for "' + data.query + '" (status ' + res.status + ')';
+      if(!data.count){
+        menuEl.innerHTML = '<div class="empty">Nothing matched — try another word.</div>';
+        return;
+      }
+      menuEl.innerHTML = data.results.map((o,i) => `
+        <div class="card">
+          <span class="emoji">${pick(i)}</span>
+          <div class="body">
+            <div class="items">${o.items.join(', ')}</div>
+            <div class="meta">${o.customer} at <span class="rlink" onclick="openRestaurant('${o.restaurant.replace(/'/g,"\\'")}')">${o.restaurant}</span> · ${o.city}</div>
+          </div>
+          <span class="badge b-${o.status}">${o.status.replace(/_/g,' ')}</span>
+        </div>`).join('');
+    }catch(err){
+      statusEl.textContent = 'Search failed. Try again.';
+    }
+  }
+
+  let mapInstance = null;
+
+  async function openRestaurant(name){
+    const url = '/restaurants/' + slug(name) + '/orders';
+    document.getElementById('listView').style.display = 'none';
+    document.getElementById('detailView').style.display = 'block';
+    const statusEl = document.getElementById('detailStatus');
+    const bodyEl = document.getElementById('detailBody');
+    statusEl.textContent = 'Loading…';
+    bodyEl.innerHTML = '';
+    window.scrollTo(0,0);
+    try{
+      const res = await fetch(url);
+      const d = await res.json();
+      statusEl.textContent = 'Loaded ' + d.restaurant + ' (status ' + res.status + ')';
+
+      // any order with a driver assigned gets plotted (not just on-the-way)
+      const withDriver = d.orders.filter(o => o.driver_id);
+
+      bodyEl.innerHTML = `
+        <h2 class="rname">${d.restaurant}</h2>
+        <p class="rsub">${d.city}</p>
+        <div class="stats">
+          <div class="stat"><div class="num">${d.total_orders}</div><div class="lbl">orders</div></div>
+          <div class="stat"><div class="num">${d.delivered}</div><div class="lbl">delivered</div></div>
+          <div class="stat"><div class="num">€${d.revenue_eur}</div><div class="lbl">revenue</div></div>
+        </div>
+        <!-- TODO (front-end step): the rating box goes here -->
+        <p class="maplabel">🛵 ${withDriver.length ? 'Drivers for this restaurant' : d.restaurant} — live map</p>
+        <div id="map"></div>
+        <div class="menu">${d.orders.map((o,i)=>`
+          <div class="card">
+            <span class="emoji">${pick(i)}</span>
+            <div class="body">
+              <div class="items">${o.items.join(', ')}</div>
+              <div class="meta">${o.customer} · ${o.city}</div>
+            </div>
+            <span class="badge b-${o.status}">${o.status.replace(/_/g,' ')}</span>
+          </div>`).join('')}</div>`;
+
+      await drawDriverMap(withDriver, d.city);
+    }catch(err){
+      statusEl.textContent = 'Could not load that restaurant.';
+    }
+  }
+
+  const CITY_CENTER = {
+    frankfurt: [50.1109, 8.6821],
+    berlin:    [52.5200, 13.4050],
+    munich:    [48.1372, 11.5755]
+  };
+
+  async function drawDriverMap(withDriver, city){
+    if(typeof L === 'undefined') return;
+
+    const drivers = [];
+    for(const o of withDriver){
+      try{
+        const r = await fetch('/drivers/' + o.driver_id + '/location');
+        if(r.ok){ drivers.push(await r.json()); }
+      }catch(e){}
+    }
+
+    if(mapInstance){ mapInstance.remove(); mapInstance = null; }
+
+    // center on the drivers if any, otherwise on the restaurant's city
+    const center = drivers.length ? [drivers[0].lat, drivers[0].lng]
+                                  : (CITY_CENTER[city] || [50.1109, 8.6821]);
+    mapInstance = L.map('map').setView(center, 12);
+
+    // OpenStreetMap tiles: an EXTERNAL API, a different company, visible in the Network tab
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(mapInstance);
+
+    drivers.forEach(dr => {
+      L.marker([dr.lat, dr.lng]).addTo(mapInstance)
+        .bindPopup('<b>' + dr.name + '</b><br>' + dr.vehicle);
+    });
+  }
+
+  function showList(){
+    if(mapInstance){ mapInstance.remove(); mapInstance = null; }
+    document.getElementById('detailView').style.display = 'none';
+    document.getElementById('listView').style.display = 'block';
+    window.scrollTo(0,0);
+  }
+
+  loadOrders();
+</script>
+</body>
+</html>
